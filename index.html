@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8">
+<title>Buku nota berlogin</title>
+<meta name="claude:search" content="Aplikasi latihan buku nota dengan daftar akaun, login, tambah, ubah dan padam nota. Setiap tindakan menunjukkan laluan data dari borang ke server, arahan SQL dan isi jadual database. Notes app and login, CRUD and database tutorial in Malay, white and black with a yellow highlight.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f3f3ef);--soft:light-dark(#e6e6e2,#2b2b29);--mid:light-dark(#5a5a56,#b4b4ad);--line:light-dark(#111,#73736c);--y:#ffe600;--bad:light-dark(#b3150a,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1160px;margin:auto;padding:0 max(16px,4vw)}
+h1,h2,h3{font-weight:500;line-height:1.1;margin:0}h1{font-size:clamp(30px,6vw,46px)}h2{font-size:26px}h3{font-size:18px;line-height:1.3}
+p{margin:0;max-width:66ch}.s{color:var(--mid);font-size:15px}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1.5px solid var(--line);background:none;border-radius:0;cursor:pointer;font-weight:600}
+button.k{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid light-dark(#0050d8,#8ab8ff);outline-offset:2px}
+input,textarea{width:100%;min-height:46px;padding:10px 12px;background:var(--bg);border:1.5px solid var(--line);border-radius:0;display:block}
+label{display:block;font-weight:600;font-size:15px}label>*{margin-top:4px;font-weight:400}
+.scroll{overflow-x:auto}code,pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding:26px 0 20px;display:grid;gap:8px}
+#main{display:grid;gap:28px;padding-bottom:44px}
+@media(min-width:820px){#main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start}}
+.app{background:var(--soft);padding:20px;display:grid;gap:16px}
+form{display:grid;gap:14px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#msg{font-weight:600}#msg.bad{color:var(--bad)}
+.n{background:var(--bg);padding:14px;display:grid;gap:8px}.n p{white-space:pre-wrap;overflow-wrap:anywhere}.n h3{overflow-wrap:anywhere}
+#list{display:grid;gap:10px}
+.live #learnhint,.live #sample,.live #tables,.live #setup{display:none}
+</style>
+<div class="w">
+<header><h1>Buku nota berlogin</h1>
+<p id="learnhint">Guna app di bawah seperti biasa, dan lihat data bergerak dari borang ke database pada setiap langkah.</p>
+<p class="s" id="mode"></p></header>
+<main id="main">
+<section class="app" aria-label="Aplikasi">
+  <div id="auth">
+    <form id="fa">
+      <div class="row tabs"><button type="button" id="tm" aria-pressed="true">Log masuk</button><button type="button" id="td" aria-pressed="false">Daftar akaun</button></div>
+      <label id="ln" hidden>Nama<input id="nama" autocomplete="name" maxlength="60"></label>
+      <label>Emel<input id="email" type="email" autocomplete="email" required></label>
+      <label>Kata laluan<input id="pw" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button class="k" id="go">Log masuk</button>
+    </form>
+    <div id="sample" style="margin-top:18px;display:grid;gap:10px">
+      <p class="s">Akaun contoh untuk dicuba. Jangan masukkan kata laluan sebenar anda dalam mod latihan.</p>
+      <div class="row"><button type="button" data-as="ali@contoh.my">Masuk sebagai Ali</button><button type="button" data-as="siti@contoh.my">Masuk sebagai Siti</button></div>
+    </div>
+  </div>
+  <div id="notes" hidden style="display:grid;gap:16px">
+    <div class="row" style="justify-content:space-between"><h2 id="who"></h2><button type="button" id="out">Log keluar</button></div>
+    <form id="fn">
+      <label>Tajuk<input id="tajuk" maxlength="120" required></label>
+      <label>Isi<textarea id="isi" rows="3" maxlength="5000"></textarea></label>
+      <div class="row"><button class="k" id="save">Simpan nota</button><button type="button" id="cancel" hidden>Batal</button></div>
+    </form>
+    <div id="list"></div>
+  </div>
+  <div class="row" role="status"><p id="msg"></p><button type="button" id="undo" hidden>Buat asal</button></div>
+</section>
+
+<style>
+#flow{list-style:none;margin:16px 0 0;padding:0;display:grid}
+#flow li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;padding-bottom:18px;position:relative}
+#flow li:not(:last-child)::before{content:"";position:absolute;left:51px;top:34px;bottom:0;width:2px;background:var(--line)}
+#flow b{position:relative;align-self:start;text-align:center;padding:6px 4px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+#flow li.db b{background:var(--y);color:#111;border-color:var(--y)}
+#flow li.off{opacity:.45}#flow li.stop b{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+#flow.run li{animation:in .4s both;animation-delay:calc(var(--i)*.35s)}@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+#flow p{padding-top:5px;overflow-wrap:anywhere}#flow pre{margin:8px 0 0;padding:12px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<section aria-live="polite"><h2>Apa yang baru berlaku</h2><p class="s" id="act" style="margin-top:6px"></p><ol id="flow"></ol></section>
+</main></div>
+
+<style>
+#tables{background:var(--soft);padding:36px 0}
+#tables .g{display:grid;gap:28px;margin-top:20px}@media(min-width:820px){#tables .g{grid-template-columns:1fr 1fr}}
+table{width:100%;border-collapse:collapse;background:var(--bg);font-size:14px;margin-top:8px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--soft);vertical-align:top;overflow-wrap:anywhere}th{font-weight:600;border-bottom:1.5px solid var(--line);overflow-wrap:normal}
+tr.me td{background:var(--y);color:#111}
+#setup{padding:40px 0 56px}#setup ol{padding-left:22px;max-width:70ch;display:grid;gap:12px;margin:18px 0}
+</style>
+<section id="tables"><div class="w">
+  <h2>Isi database sekarang</h2>
+  <p style="margin-top:8px">Baris kuning ialah milik orang yang sedang login. Nota orang lain tetap ada dalam jadual, tetapi server tidak menghantarnya.</p>
+  <div class="g">
+    <div><h3>Jadual pengguna</h3><div class="scroll"><table><thead><tr><th>id</th><th>nama</th><th>emel</th><th>hash</th></tr></thead><tbody id="tp"></tbody></table></div>
+      <p class="s" style="margin-top:8px">Kata laluan tidak disimpan. Yang disimpan ialah hash, iaitu hasil kiraan sehala yang tidak boleh diterbalikkan terus.</p></div>
+    <div><h3>Jadual nota</h3><div class="scroll"><table><thead><tr><th>id</th><th>pengguna_id</th><th>tajuk</th><th>isi</th></tr></thead><tbody id="tn"></tbody></table></div>
+      <p class="s" style="margin-top:8px">Lajur pengguna_id menghubungkan nota dengan pemiliknya dalam jadual pengguna.</p></div>
+  </div>
+  <div class="row" style="margin-top:22px"><button type="button" id="reset">Kembalikan data contoh</button></div>
+</div></section>
+<section id="setup"><div class="w">
+  <h2>Pindah ke server luar</h2>
+  <p style="margin-top:10px">Sekarang database ini berada dalam pelayar anda. Selepas lima langkah ini, data disimpan di Supabase dan orang lain boleh daftar dari telefon mereka sendiri.</p>
+  <ol>
+    <li>Buka supabase.com, daftar akaun percuma dan cipta satu projek.</li>
+    <li>Di SQL Editor, tampal isi fail <code>setup.sql</code>, kemudian tekan Run.</li>
+    <li>Dalam tetapan Authentication untuk Email, matikan Confirm email semasa belajar.</li>
+    <li>Salin Project URL dan publishable key ke dalam dua baris <code>SUPABASE_URL</code> dan <code>SUPABASE_KEY</code> di bahagian skrip fail <code>index.html</code>.</li>
+    <li>Muat naik <code>index.html</code> ke GitHub Pages dan kongsi pautannya.</li>
+  </ol>
+  <p><strong>Jangan sekali-kali letak secret key dalam fail ini.</strong> Publishable key memang boleh dilihat orang. Yang melindungi data ialah peraturan dalam setup.sql.</p>
+</div></section>
+
+<script>
+/* ====== ISI DUA BARIS INI UNTUK GUNA SERVER LUAR ====== */
+const SUPABASE_URL = 'https://uahvumcalaaymxwspzxu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_7jud5vg0lN4a1AK4hAT6uw_4UUSvo0y'; // publishable key, memang boleh dilihat orang
+/* ====================================================== */
+{
+const $=i=>document.getElementById(i), LIVE=!!(SUPABASE_URL&&SUPABASE_KEY);
+const q=s=>"'"+String(s).replace(/'/g,"''")+"'";
+const fail=(m,at)=>Object.assign(new Error(m),{at});
+let me=null, notes=[], edit=null, daftar=false, gone=null, busy=false;
+
+/* ---------- A. MOD LATIHAN: database kecil dalam pelayar ---------- */
+const KEY='nota-latihan-v1';
+const hash=async(pw,garam)=>{
+  if(!crypto.subtle) throw fail('Buka halaman ini melalui https untuk guna login.',1);
+  const e=new TextEncoder(), k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(garam),iterations:100000},k,256);
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+};
+const contoh=async()=>({sesi:null,np:3,nn:4,
+  pengguna:[{id:1,nama:'Ali',email:'ali@contoh.my',garam:'g1',hash:await hash('contoh123','g1')},
+            {id:2,nama:'Siti',email:'siti@contoh.my',garam:'g2',hash:await hash('contoh123','g2')}],
+  nota:[{id:1,pengguna_id:1,tajuk:'Senarai barang',isi:'Beras, telur, minyak masak'},
+        {id:2,pengguna_id:2,tajuk:'Tarikh servis kereta',isi:'15 Januari, bawa buku servis'},
+        {id:3,pengguna_id:1,tajuk:'Idea app',isi:'Rekod penyelenggaraan bangunan'}]});
+let db=null;
+const simpan=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch{}};
+const milik=()=>{const u=db.pengguna.find(p=>p.id===db.sesi);if(!u)throw fail('Sila log masuk semula.',1);return u};
+const latihan={
+  async mula(){try{db=JSON.parse(localStorage.getItem(KEY))}catch{} if(!db?.pengguna){db=await contoh();simpan()}
+    const u=db.pengguna.find(p=>p.id===db.sesi);return u&&{id:u.id,nama:u.nama}},
+  async daftar(nama,email,pw){
+    if(db.pengguna.some(p=>p.email===email))throw fail('Emel ini sudah didaftarkan.',2);
+    const garam=crypto.getRandomValues(new Uint32Array(2)).join('-'),u={id:db.np++,nama,email,garam,hash:await hash(pw,garam)};
+    db.pengguna.push(u);db.sesi=u.id;simpan();return{id:u.id,nama}},
+  async masuk(email,pw){
+    const u=db.pengguna.find(p=>p.email===email);
+    if(!u||await hash(pw,u.garam)!==u.hash)throw fail('Emel atau kata laluan salah.',1);
+    db.sesi=u.id;simpan();return{id:u.id,nama:u.nama}},
+  async keluar(){db.sesi=null;simpan()},
+  async senarai(){const u=milik();return db.nota.filter(n=>n.pengguna_id===u.id).sort((a,b)=>b.id-a.id).map(n=>({...n}))},
+  async tambah(tajuk,isi){const u=milik();db.nota.push({id:db.nn++,pengguna_id:u.id,tajuk,isi});simpan()},
+  async ubah(id,tajuk,isi){const u=milik(),n=db.nota.find(n=>n.id===id&&n.pengguna_id===u.id);if(!n)throw fail('Nota tidak dijumpai.',2);Object.assign(n,{tajuk,isi});simpan()},
+  async padam(id){const u=milik();db.nota=db.nota.filter(n=>!(n.id===id&&n.pengguna_id===u.id));simpan()}
+};
+
+/* ---------- B. SERVER LUAR: Supabase ---------- */
+let sb;
+const ralat=e=>{const c=e.code||'',m=e.message||'';
+  return fail(c==='invalid_credentials'?'Emel atau kata laluan salah.':
+  c==='user_already_exists'?'Emel ini sudah didaftarkan.':
+  c==='weak_password'?'Kata laluan terlalu lemah. Cuba yang lebih panjang.':
+  c==='email_not_confirmed'?'Emel belum disahkan. Semak peti masuk anda.':
+  c==='email_address_not_authorized'||c==='over_email_send_rate_limit'?'Server tidak dapat menghantar emel pengesahan. Pemilik app perlu matikan Confirm email atau sediakan SMTP.':
+  c==='42501'?'Akses ditolak. Pastikan setup.sql sudah dijalankan.':
+  c==='PGRST205'||c==='42P01'?'Jadual nota belum ada. Jalankan setup.sql dahulu.':
+  /fetch/i.test(m)?'Tidak dapat menghubungi server. Semak internet anda.':'Ralat server: '+m,
+  /credential|confirm|password|42501/.test(c)?1:2)};
+const ok=r=>{if(r.error)throw ralat(r.error);return r.data};
+const orang=u=>u&&{id:u.id,nama:u.user_metadata?.nama||u.email};
+const luar={
+  async mula(){
+    await new Promise((y,n)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';s.onload=y;s.onerror=()=>n(fail('Tidak dapat memuatkan Supabase. Semak internet anda.',2));document.head.append(s)});
+    sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    return orang(ok(await sb.auth.getSession()).session?.user)},
+  async daftar(nama,email,password){const d=ok(await sb.auth.signUp({email,password,options:{data:{nama}}}));
+    if(!d.session)throw fail('Pendaftaran diterima. Sahkan melalui emel, kemudian log masuk.',1);return orang(d.user)},
+  async masuk(email,password){return orang(ok(await sb.auth.signInWithPassword({email,password})).user)},
+  async keluar(){ok(await sb.auth.signOut({scope:'local'}))},
+  async senarai(){return ok(await sb.from('nota').select('id,tajuk,isi').order('id',{ascending:false}))},
+  async tambah(tajuk,isi){ok(await sb.from('nota').insert({tajuk,isi}))},
+  async ubah(id,tajuk,isi){if(!ok(await sb.from('nota').update({tajuk,isi}).eq('id',id).select('id')).length)throw fail('Nota tidak dijumpai.',2)},
+  async padam(id){ok(await sb.from('nota').delete().eq('id',id))}
+};
+const api=LIVE?luar:latihan;
+
+/* ---------- C. PAPARAN ---------- */
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':'';$('undo').hidden=true};
+const NODE=['Borang','Server','Database','Skrin'];
+/* langkah: 4 ayat ikut NODE. stop = langkah yang gagal */
+const flow=(act,t,sql,stop=9)=>{
+  $('act').textContent=act;const f=$('flow');f.className='';
+  f.replaceChildren(...NODE.map((n,i)=>{const li=el('li',{},el('b',{textContent:n}),el('div',{},el('p',{textContent:i>stop?'Tidak sampai ke sini.':t[i]})));
+    li.style.setProperty('--i',i);if(i>stop)li.className='off';else if(i===stop)li.className='stop';else if(i===2)li.className='db';
+    if(i===2&&sql&&i<=stop)li.lastChild.append(el('pre',{textContent:sql}));return li}));
+  void f.offsetWidth;f.className='run'};
+const uid=()=>LIVE?'auth.uid()':me.id;
+const SEL=()=>`SELECT * FROM nota\nWHERE pengguna_id = ${uid()};`;
+const draw=()=>{
+  $('auth').hidden=!!me;$('notes').hidden=!me;$('notes').style.display=me?'grid':'none';
+  $('ln').hidden=!daftar;$('nama').required=daftar;$('pw').autocomplete=daftar?'new-password':'current-password';
+  $('tm').setAttribute('aria-pressed',!daftar);$('td').setAttribute('aria-pressed',daftar);$('go').textContent=daftar?'Daftar akaun':'Log masuk';
+  $('save').textContent=edit?'Simpan perubahan':'Simpan nota';$('cancel').hidden=!edit;
+  if(me){$('who').textContent='Nota '+me.nama;
+    $('list').replaceChildren(...(notes.length?notes.map(n=>el('article',{className:'n'},el('h3',{textContent:n.tajuk}),el('p',{textContent:n.isi}),
+      el('div',{className:'row'},el('button',{textContent:'Ubah',onclick:()=>{edit=n.id;$('tajuk').value=n.tajuk;$('isi').value=n.isi;say('');draw();$('tajuk').focus()}}),
+      el('button',{textContent:'Padam',onclick:()=>padam(n)})))):[el('p',{textContent:'Belum ada nota. Tulis yang pertama di atas.'})]))}
+  if(!LIVE&&db){const tr=(c,mine)=>el('tr',{className:mine?'me':''},...c.map(x=>el('td',{textContent:x})));
+    $('tp').replaceChildren(...db.pengguna.map(p=>tr([p.id,p.nama,p.email,p.hash.slice(0,8)+'…'],me?.id===p.id)));
+    $('tn').replaceChildren(...db.nota.map(n=>tr([n.id,n.pengguna_id,n.tajuk,n.isi],me?.id===n.pengguna_id)))}
+};
+/* jalankan satu tindakan, tunjuk mesej dan laluan data */
+const buat=async(act,t,sql,fn,done)=>{
+  if(busy)return;busy=true;document.querySelectorAll('.app button').forEach(b=>b.disabled=true);say('Sebentar…');
+  try{await fn();if(me)notes=await api.senarai();say(done);const L=t(),S=sql();draw();flow(act,L,S)}
+  catch(e){const at=e.at??2;say(e.message,true);draw();
+    flow(act+' tidak berjaya',['Borang dihantar ke server.',at===1?e.message:'Server menerima permintaan ini.',e.message,''],'',at)}
+  busy=false;document.querySelectorAll('.app button').forEach(b=>b.disabled=false)};
+
+const masuk=(email,pw)=>buat('Log masuk',()=>['Emel dan kata laluan dihantar ke server.',`Hash kata laluan sepadan, jadi server tahu ini ${me.nama}.`,'Database cari nota milik orang ini sahaja.',`${notes.length} nota dipaparkan.`],
+  SEL,async()=>{me=await api.masuk(email,pw);$('pw').value=''},'Anda sudah login.');
+$('fa').onsubmit=e=>{e.preventDefault();const em=$('email').value.trim().toLowerCase(),pw=$('pw').value,nm=$('nama').value.trim();
+  if(!daftar)return masuk(em,pw);if(!nm)return say('Isi nama anda.',true);
+  buat('Daftar akaun',()=>['Nama, emel dan kata laluan dihantar ke server.','Server menukar kata laluan kepada hash.','Satu baris baru masuk ke jadual pengguna.','Anda terus login dengan akaun baru.'],
+    ()=>`INSERT INTO pengguna\n  (nama, email, hash)\nVALUES (${q(nm)}, ${q(em)}, '…');`,async()=>{me=await api.daftar(nm,em,pw);daftar=false;$('pw').value=$('nama').value=''},'Akaun berjaya dibuat.')};
+$('tm').onclick=()=>{daftar=false;say('');draw()};$('td').onclick=()=>{daftar=true;say('');draw()};
+document.querySelectorAll('[data-as]').forEach(b=>b.onclick=()=>{daftar=false;masuk(b.dataset.as,'contoh123')});
+const bersih=()=>{edit=null;$('tajuk').value=$('isi').value=''};
+$('out').onclick=()=>buat('Log keluar',()=>['Permintaan log keluar dihantar.','Server melupakan sesi login anda.','Tiada perubahan. Nota anda masih disimpan.','Senarai nota ditutup.'],()=>'',async()=>{await api.keluar();me=null;notes=[];gone=null;bersih()},'Anda sudah log keluar.');
+$('fn').onsubmit=e=>{e.preventDefault();const t=$('tajuk').value.trim(),i=$('isi').value.trim(),id=edit;if(!t)return say('Isi tajuk dahulu.',true);
+  const cek=`Server semak sesi login: ini ${me.nama}.`;
+  id?buat('Ubah nota',()=>['Tajuk dan isi yang baru dihantar.',cek,'Baris yang sama ditukar isinya.','Senarai dibaca semula.'],()=>`UPDATE nota\nSET tajuk = ${q(t)},\n    isi = ${q(i)}\nWHERE id = ${id}\n  AND pengguna_id = ${uid()};`,async()=>{await api.ubah(id,t,i);bersih()},'Perubahan disimpan.')
+    :buat('Tambah nota',()=>['Tajuk dan isi dihantar ke server.',cek,'Satu baris baru masuk ke jadual nota.','Senarai dibaca semula.'],()=>`INSERT INTO nota\n  (pengguna_id, tajuk, isi)\nVALUES (${uid()}, ${q(t)}, ${q(i)});`,async()=>{await api.tambah(t,i);bersih()},'Nota disimpan.')};
+$('cancel').onclick=()=>{bersih();say('');draw()};
+const padam=async n=>{let jadi=false;await buat('Padam nota',()=>['Nombor id nota dihantar ke server.',`Server semak nota ini milik ${me.nama}.`,'Baris itu dibuang daripada jadual.','Senarai dibaca semula.'],()=>`DELETE FROM nota\nWHERE id = ${n.id}\n  AND pengguna_id = ${uid()};`,async()=>{await api.padam(n.id);if(edit===n.id)bersih();gone=n;jadi=true},'Nota dipadam.');if(jadi)$('undo').hidden=false};
+$('undo').onclick=()=>{const n=gone;if(n)buat('Buat asal',()=>['Isi nota yang dipadam dihantar semula.',`Server semak sesi login: ini ${me.nama}.`,'Nota masuk semula sebagai baris baru, dengan id baru.','Senarai dibaca semula.'],()=>`INSERT INTO nota\n  (pengguna_id, tajuk, isi)\nVALUES (${uid()}, ${q(n.tajuk)}, ${q(n.isi)});`,async()=>{await api.tambah(n.tajuk,n.isi);gone=null},'Nota dikembalikan.')};
+$('reset').onclick=async()=>{if(busy)return;db=await contoh();simpan();me=null;notes=[];gone=null;bersih();say('Data contoh dikembalikan.');draw();awal()};
+
+const awal=()=>flow('Belum ada tindakan. Ini laluan yang akan diikuti data anda.',['Tempat anda menaip.','Menyemak siapa anda dan apa yang anda boleh buat.','Tempat data disimpan dalam jadual.','Hasilnya dihantar balik kepada anda.'],'');
+const start=async d=>{
+  if(LIVE)document.body.classList.add('live');
+  $('mode').textContent=LIVE?'Data disimpan di server Supabase.':'Mod latihan: data contoh, disimpan dalam pelayar ini sahaja.';
+  draw();awal();
+  try{me=await api.mula()||null;if(me)notes=await api.senarai()}catch(e){say(e.message,true)}
+  if(d?.f){for(const k in d.f)$(k).value=d.f[k];daftar=!!d.daftar;edit=notes.some(n=>n.id===d.edit)?d.edit:null}
+  draw()};
+const h=window.claude?.hot;
+h?.snapshot?.(()=>({daftar,edit,f:{nama:$('nama').value,email:$('email').value,tajuk:$('tajuk').value,isi:$('isi').value}}));
+h?.ready?h.ready(start):start(h?.data);
+}
+</script>
+</body></html>
